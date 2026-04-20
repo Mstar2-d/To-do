@@ -1,0 +1,265 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>TaskMaster - Simple To-Do List</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <style>
+        .completed {
+            text-decoration: line-through;
+            opacity: 0.5;
+        }
+    </style>
+</head>
+<body class="bg-slate-50 text-slate-900 font-sans min-h-screen">
+    <div class="max-w-2xl mx-auto py-12 px-4 relative">
+        <!-- Header -->
+        <div class="flex items-center justify-between mb-8">
+            <div class="flex items-center space-x-3">
+                <div class="bg-indigo-600 p-2 rounded-lg shadow-lg">
+                    <i data-lucide="check-square" class="text-white w-6 h-6"></i>
+                </div>
+                <h1 class="text-3xl font-extrabold tracking-tight text-slate-800">Schedule ng lahat</h1>
+            </div>
+            <div class="flex items-center space-x-3">
+                <div id="stats" class="text-sm font-medium text-slate-500 bg-white px-3 py-1 rounded-full shadow-sm border border-slate-100">
+                    0 Tasks
+                </div>
+                <button id="toggle-form-btn" class="bg-indigo-600 hover:bg-indigo-700 text-white p-2 rounded-full shadow-lg transition-all duration-300 hover:rotate-90">
+                    <i data-lucide="plus" class="w-6 h-6"></i>
+                </button>
+            </div>
+        </div>
+
+        <!-- Add Task Form (Hidden by default) -->
+        <div id="form-container" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/40 backdrop-blur-sm">
+            <form id="todo-form" class="bg-white p-8 rounded-3xl shadow-2xl border border-slate-100 w-full max-w-lg space-y-6 relative transform transition-all duration-300 scale-95 opacity-0">
+                <button type="button" id="close-form-btn" class="absolute top-4 right-4 text-slate-400 hover:text-slate-600 p-2">
+                    <i data-lucide="x" class="w-6 h-6"></i>
+                </button>
+                
+                <h2 class="text-2xl font-bold text-slate-800 mb-2">New Task</h2>
+                
+                <div class="space-y-4">
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-400 uppercase tracking-wider mb-1 ml-1">Task Description</label>
+                        <input type="text" id="task-input" required 
+                            class="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-none transition duration-200" 
+                            placeholder="What needs to be done?">
+                    </div>
+                    
+                    <div class="grid grid-cols-2 gap-4">
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-400 uppercase tracking-wider mb-1 ml-1">Priority</label>
+                            <select id="priority-input" class="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl focus:ring-2 focus:ring-indigo-500 outline-none transition duration-200 text-sm font-medium">
+                                <option value="Important">Important</option>
+                                <option value="Not that Important" selected>Not that Important</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-400 uppercase tracking-wider mb-1 ml-1">Due Date</label>
+                            <input type="date" id="date-input" class="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl text-sm">
+                        </div>
+                    </div>
+
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-400 uppercase tracking-wider mb-1 ml-1">Category</label>
+                        <input type="text" id="category-input" class="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl text-sm" placeholder="Personal, Work...">
+                    </div>
+
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-400 uppercase tracking-wider mb-1 ml-1">Notes (Optional)</label>
+                        <textarea id="notes-input" rows="3" class="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl text-sm outline-none focus:ring-2 focus:ring-indigo-500 transition duration-200" placeholder="Add some details..."></textarea>
+                    </div>
+                </div>
+
+                <button type="submit" class="w-full bg-indigo-600 hover:bg-indigo-700 text-white font-bold py-4 rounded-2xl shadow-lg hover:shadow-xl transition duration-200 flex items-center justify-center space-x-2">
+                    <i data-lucide="plus" class="w-5 h-5"></i>
+                    <span>Create Task</span>
+                </button>
+            </form>
+        </div>
+
+        <!-- Todo List -->
+        <div id="todo-list" class="space-y-3">
+            <!-- Items injected here -->
+            <div class="flex flex-col items-center justify-center py-12 text-slate-400">
+                <i data-lucide="list" class="w-12 h-12 mb-3 opacity-20"></i>
+                <p>Loading your tasks...</p>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // API Helpers
+        const API_URL = '/api/todos';
+
+        // State
+        let todos = [];
+
+        // DOM Elements
+        const todoList = document.getElementById('todo-list');
+        const todoForm = document.getElementById('todo-form');
+        const stats = document.getElementById('stats');
+        const formContainer = document.getElementById('form-container');
+        const toggleFormBtn = document.getElementById('toggle-form-btn');
+        const closeFormBtn = document.getElementById('close-form-btn');
+
+        // Initialize Lucide
+        lucide.createIcons();
+
+        // Functions
+        function toggleForm(show) {
+            if (show) {
+                formContainer.classList.remove('hidden');
+                setTimeout(() => {
+                    todoForm.classList.remove('scale-95', 'opacity-0');
+                    todoForm.classList.add('scale-100', 'opacity-100');
+                }, 10);
+            } else {
+                todoForm.classList.remove('scale-100', 'opacity-100');
+                todoForm.classList.add('scale-95', 'opacity-0');
+                setTimeout(() => {
+                    formContainer.classList.add('hidden');
+                }, 300);
+            }
+        }
+
+        async function fetchTodos() {
+            try {
+                const res = await fetch(API_URL);
+                todos = await res.json();
+                renderTodos();
+            } catch (err) {
+                console.error('Error:', err);
+            }
+        }
+
+        function renderTodos() {
+            todoList.innerHTML = '';
+            
+            if (todos.length === 0) {
+                todoList.innerHTML = `
+                    <div class="flex flex-col items-center justify-center py-12 text-slate-400">
+                        <i data-lucide="smile" class="w-12 h-12 mb-3 opacity-20"></i>
+                        <p>All caught up! Nothing to do.</p>
+                    </div>
+                `;
+                lucide.createIcons();
+                stats.textContent = '0 Tasks';
+                return;
+            }
+
+            stats.textContent = `${todos.length} Task${todos.length > 1 ? 's' : ''}`;
+
+            todos.forEach(todo => {
+                const div = document.createElement('div');
+                div.className = `bg-white p-4 rounded-2xl shadow-sm border border-slate-100 flex items-center justify-between group hover:shadow-md transition duration-200 ${todo.completed ? 'bg-slate-50/50' : ''}`;
+                
+                let priorityClass = 'text-blue-600 bg-blue-50';
+                if (todo.priority === 'Important') priorityClass = 'text-rose-600 bg-rose-50';
+                if (todo.priority === 'Not that Important') priorityClass = 'text-slate-600 bg-slate-100';
+
+                div.innerHTML = `
+                    <div class="flex items-center space-x-4 flex-1">
+                        <button onclick="toggleTodo(${todo.id}, ${todo.completed})" class="w-6 h-6 rounded-full border-2 border-slate-200 flex items-center justify-center transition duration-200 ${todo.completed ? 'bg-emerald-500 border-emerald-500 text-white' : 'hover:border-indigo-500'}">
+                            ${todo.completed ? '<i data-lucide="check" class="w-4 h-4"></i>' : ''}
+                        </button>
+                        <div class="flex-1">
+                            <h3 class="font-semibold text-slate-800 ${todo.completed ? 'completed' : ''}">${todo.task}</h3>
+                            <div class="flex items-center space-x-3 mt-1">
+                                <span class="text-[10px] font-bold uppercase tracking-widest px-2 py-0.5 rounded ${priorityClass}">
+                                    ${todo.priority}
+                                </span>
+                                <span class="text-xs text-slate-400 flex items-center">
+                                    <i data-lucide="tag" class="w-3 h-3 mr-1"></i>
+                                    ${todo.category || 'General'}
+                                </span>
+                                ${todo.due_date ? `
+                                    <span class="text-xs text-slate-400 flex items-center">
+                                        <i data-lucide="calendar" class="w-3 h-3 mr-1"></i>
+                                        ${new Date(todo.due_date).toLocaleDateString()}
+                                    </span>
+                                ` : ''}
+                            </div>
+                            ${todo.notes ? `
+                                <p class="text-xs text-slate-500 mt-2 bg-slate-50 p-2 rounded-lg border border-slate-100 italic">
+                                    "${todo.notes}"
+                                </p>
+                            ` : ''}
+                        </div>
+                    </div>
+                    <button onclick="deleteTodo(${todo.id})" class="text-slate-300 hover:text-rose-500 p-2 rounded-lg hover:bg-rose-50 transition duration-200 opacity-0 group-hover:opacity-100">
+                        <i data-lucide="trash-2" class="w-5 h-5"></i>
+                    </button>
+                `;
+                todoList.appendChild(div);
+            });
+            lucide.createIcons();
+        }
+
+        async function addTodo(e) {
+            e.preventDefault();
+            const data = {
+                task: document.getElementById('task-input').value,
+                priority: document.getElementById('priority-input').value,
+                category: document.getElementById('category-input').value,
+                due_date: document.getElementById('date-input').value,
+                notes: document.getElementById('notes-input').value
+            };
+
+            try {
+                const res = await fetch(API_URL, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(data)
+                });
+                if (res.ok) {
+                    todoForm.reset();
+                    toggleForm(false);
+                    fetchTodos();
+                }
+            } catch (err) {
+                console.error(err);
+            }
+        }
+
+        async function toggleTodo(id, currentStatus) {
+            try {
+                const res = await fetch(`${API_URL}/${id}`, {
+                    method: 'PATCH',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ completed: !currentStatus })
+                });
+                if (res.ok) fetchTodos();
+            } catch (err) {
+                console.error(err);
+            }
+        }
+
+        async function deleteTodo(id) {
+            try {
+                const res = await fetch(`${API_URL}/${id}`, {
+                    method: 'DELETE'
+                });
+                if (res.ok) fetchTodos();
+            } catch (err) {
+                console.error(err);
+            }
+        }
+
+        // Event Listeners
+        todoForm.addEventListener('submit', addTodo);
+        toggleFormBtn.addEventListener('click', () => toggleForm(true));
+        closeFormBtn.addEventListener('click', () => toggleForm(false));
+        formContainer.addEventListener('click', (e) => {
+            if (e.target === formContainer) toggleForm(false);
+        });
+        
+        // Initial Fetch
+        fetchTodos();
+    </script>
+</body>
+</html>
